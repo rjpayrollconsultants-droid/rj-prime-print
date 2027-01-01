@@ -79,6 +79,23 @@
           </label>
           <p class="text-xs text-slate-500 mt-1 ml-6">सिर्फ़ Black & White प्रिंट के लिए उपलब्ध।</p>
         </div>
+        <div class="space-y-2 bg-slate-50 border border-slate-200 rounded-xl p-3">
+  <label for="pageMode" class="block text-sm font-bold text-slate-800">Pages to Print (पेज चुनाव)</label>
+  <select id="pageMode" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800">
+    <option value="all" selected>All Pages (सभी पेज)</option>
+    <option value="custom">Custom Pages (अपने हिसाब से पेज)</option>
+  </select>
+
+  <div id="customPagesBox" class="hidden pt-1">
+    <input
+      id="customPagesInput"
+      type="text"
+      placeholder="उदाहरण: 1, 3, 5-8"
+      class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
+    />
+    <p class="text-xs text-slate-500 mt-1">कॉमा या डैश से पेज लिखें (जैसे: 2 या 1, 4, 6-9)।</p>
+  </div>
+</div>
         <!-- Copies Counter -->
         <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
           <span class="text-sm font-bold text-slate-800">कॉपी की संख्या (Copies)</span>
