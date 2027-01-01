@@ -150,10 +150,12 @@
     प्रिंट होते ही आपकी फाइल सर्वर से स्वतः डिलीट हो जाती है।
   </footer>
  
-    <script>
+    
+  <script>
   // ====== अपनी SUPABASE KEYS यहाँ डालें ======
     const SUPABASE_URL = "https://cggmnblcykruoojalrgz.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_j24CU224PRc-DXeemoA2XA_yMwRVdur";
+
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   const printForm = document.getElementById("printForm");
@@ -162,6 +164,9 @@
   const colorModeSelect = document.getElementById("colorMode");
   const bothSideBox = document.getElementById("bothSideBox");
   const bothSideInput = document.getElementById("bothSide");
+  const pageModeSelect = document.getElementById("pageMode");
+  const customPagesBox = document.getElementById("customPagesBox");
+  const customPagesInput = document.getElementById("customPagesInput");
   const copiesInput = document.getElementById("copies");
   const errorBox = document.getElementById("errorBox");
   const submitBtn = document.getElementById("submitBtn");
@@ -175,6 +180,13 @@
     const isBw = colorModeSelect.value === "bw";
     bothSideBox.classList.toggle("hidden", !isBw);
     if (!isBw) bothSideInput.checked = false;
+  }
+
+  function syncPageModeVisibility() {
+    if (!pageModeSelect || !customPagesBox || !customPagesInput) return;
+    const isCustom = pageModeSelect.value === "custom";
+    customPagesBox.classList.toggle("hidden", !isCustom);
+    if (!isCustom) customPagesInput.value = "";
   }
 
   document.getElementById("decBtn")?.addEventListener("click", () => {
@@ -195,7 +207,9 @@
   });
 
   colorModeSelect?.addEventListener("change", syncBothSideVisibility);
+  pageModeSelect?.addEventListener("change", syncPageModeVisibility);
   syncBothSideVisibility();
+  syncPageModeVisibility();
 
   printForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -215,8 +229,20 @@
     const pin = document.getElementById("shopPin").value.trim();
     if (!pin) return showError("कृपया काउंटर पर लिखा Shop PIN डालें।");
 
-    const colorMode = colorModeSelect.value;
+    const colorMode = colorModeSelect.value === "color" ? "color" : "bw";
     const bothSide = colorMode === "bw" && Boolean(bothSideInput?.checked);
+
+    const pageMode = pageModeSelect?.value === "custom" ? "custom" : "all";
+    const rawPages = (customPagesInput?.value || "").trim();
+    if (pageMode === "custom") {
+      if (ext !== "pdf") {
+        return showError("Custom page range केवल PDF फ़ाइल के लिए है।");
+      }
+      if (!/^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/.test(rawPages)) {
+        return showError("कृपया सही पेज नंबर लिखें (जैसे: 1, 3, 5-8)।");
+      }
+    }
+    const pageRange = pageMode === "custom" ? rawPages.replace(/\s+/g, "") : "all";
 
     submitBtn.disabled = true;
     submitBtn.textContent = "जाँच हो रही है...";
@@ -241,9 +267,10 @@
           customer_name: document.getElementById("customerName").value.trim() || "Customer",
           file_name: file.name,
           file_path: safeName,
-          copies: parseInt(copiesInput.value, 10) || 1,
+          copies: Math.min(50, Math.max(1, parseInt(copiesInput.value, 10) || 1)),
           color_mode: colorMode,
           both_side: bothSide,
+          page_range: pageRange,
           paper_size: document.getElementById("paperSize").value,
           status: "pending"
         }])
