@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RJ Prime Digital Service — Direct Scan & Print</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', 'Noto Sans Devanagari', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col justify-between">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-red-700 via-red-600 to-orange-600 text-white shadow-md">
+    <div class="max-w-md mx-auto px-4 py-4 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-wide">RJ PRIME DIGITAL SERVICE</h1>
+        <p class="text-xs text-orange-100">MPOnline • CSC • Instant Self-Print</p>
+      </div>
+      <span class="bg-white/20 text-xs px-2.5 py-1 rounded-full font-semibold">Auto Print</span>
+    </div>
+  </header>
+
+  <!-- Main Card -->
+  <main class="max-w-md w-full mx-auto px-4 py-5 flex-grow">
+    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-5">
+      
+      <!-- Step 1: File Upload -->
+      <form id="printForm" class="space-y-4">
+        <div>
+          <label class="block text-sm font-bold text-slate-800 mb-1.5">
+            1. डॉक्यूमेंट या फोटो चुनें (Select File)
+          </label>
+          <label for="fileInput" id="dropZone"
+            class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-orange-400 rounded-xl bg-orange-50/60 hover:bg-orange-50 cursor-pointer transition p-3 text-center">
+            <svg class="w-8 h-8 text-red-600 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+            </svg>
+            <span id="fileLabel" class="text-sm font-semibold text-slate-700">यहाँ टैप करके PDF या Photo चुनें</span>
+            <span class="text-xs text-slate-500 mt-0.5">PDF, JPG, PNG (अधिकतम 15 MB)</span>
+            <input id="fileInput" type="file" accept=".pdf,.jpg,.jpeg,.png" class="hidden" required />
+          </label>
+        </div>
+
+        <!-- Step 2: Customer Name (Optional for Counter Calling) -->
+        <div>
+          <label class="block text-sm font-bold text-slate-800 mb-1">
+            2. आपका नाम (Optional)
+          </label>
+          <input type="text" id="customerName" placeholder="जैसे: Rahul / ग्राहक का नाम"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-red-600" />
+        </div>
+
+        <!-- Step 3: Print Settings -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">प्रिंट प्रकार (Color)</label>
+            <select id="colorMode" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:border-red-600">
+              <option value="bw">Black & White</option>
+              <option value="color">Color (रंगीन)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">पेपर साइज (Size)</label>
+            <select id="paperSize" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:border-red-600">
+              <option value="A4">A4 (सामान्य)</option>
+              <option value="Legal">Legal (स्टाम्प/लीगल)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Copies Counter -->
+        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <span class="text-sm font-bold text-slate-800">कॉपी की संख्या (Copies)</span>
+          <div class="flex items-center space-x-3">
+            <button type="button" id="decBtn" class="w-9 h-9 rounded-lg bg-slate-200 font-bold text-lg text-slate-800 active:scale-95">-</button>
+            <input type="number" id="copies" value="1" min="1" max="50" readonly class="w-10 text-center font-bold text-base bg-transparent" />
+            <button type="button" id="incBtn" class="w-9 h-9 rounded-lg bg-red-600 font-bold text-lg text-white active:scale-95">+</button>
+          </div>
+        </div>
+
+        <!-- Step 4: Shop PIN -->
+        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3">
+          <label class="block text-xs font-bold text-amber-900 mb-1">
+            काउंटर पर लिखा 4-अंकों का Shop PIN डालें *
+          </label>
+          <input type="password" inputmode="numeric" maxlength="6" id="shopPin" placeholder="••••" required
+            class="w-full px-3.5 py-2 rounded-lg border border-amber-400 text-center tracking-widest font-bold text-lg bg-white focus:outline-none focus:border-red-600" />
+        </div>
+
+        <!-- Error Alert -->
+        <div id="errorBox" class="hidden bg-red-50 border border-red-300 text-red-700 text-xs font-semibold p-3 rounded-xl"></div>
+
+        <!-- Submit Button -->
+        <button type="submit" id="submitBtn"
+          class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-orange-600 text-white font-bold text-base shadow-md hover:opacity-95 active:scale-[0.99] transition">
+          प्रिंट भेजें (Send to Printer)
+        </button>
+      </form>
+
+      <!-- Live Status Tracker (Hidden until upload) -->
+      <div id="statusCard" class="hidden text-center py-4 space-y-3">
+        <div id="statusIcon" class="w-14 h-14 mx-auto rounded-full bg-orange-100 text-orange-600 flex items-center justify-center animate-pulse">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+          </svg>
+        </div>
+        <h2 id="statusTitle" class="text-lg font-bold text-slate-800">फाइल प्रिंटर की कतार में है...</h2>
+        <p id="statusDesc" class="text-xs text-slate-600">कृपया प्रतीक्षा करें, आपका प्रिंट तुरंत निकल रहा है।</p>
+        <div class="bg-slate-100 rounded-xl p-3 text-xs text-slate-700 font-semibold">
+          प्रिंट लेने के बाद काउंटर पर भुगतान करें (आज नकद, कल उधार)।
+        </div>
+        <button type="button" onclick="location.reload()"
+          class="mt-2 px-5 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold">
+          दूसरा डॉक्यूमेंट प्रिंट करें
+        </button>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="text-center text-xs text-slate-500 py-3">
+    प्रिंट होते ही आपकी फाइल सर्वर से स्वतः डिलीट हो जाती है।
+  </footer>
+
+  <script>
+    // ====== अपनी SUPABASE KEYS यहाँ डालें ======
+    const SUPABASE_URL = "https://YOUR_PROJECT_ID.supabase.co";
+    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+    // =========================================
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const fileInput = document.getElementById("fileInput");
+    const fileLabel = document.getElementById("fileLabel");
+    const copiesInput = document.getElementById("copies");
+    const errorBox = document.getElementById("errorBox");
+    const submitBtn = document.getElementById("submitBtn");
+
+    document.getElementById("decBtn").onclick = () => {
+      if (copiesInput.value > 1) copiesInput.value = parseInt(copiesInput.value) - 1;
+    };
+    document.getElementById("incBtn").onclick = () => {
+      if (copiesInput.value < 50) copiesInput.value = parseInt(copiesInput.value) + 1;
+    };
+
+    fileInput.addEventListener("change", () => {
+      const f = fileInput.files[0];
+      if (f) {
+        fileLabel.textContent = `${f.name} (${(f.size / (1024 * 1024)).toFixed(2)} MB)`;
+        fileLabel.classList.add("text-red-700");
+      }
+    });
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.remove("hidden");
+    }
+
+    document.getElementById("printForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorBox.classList.add("hidden");
+
+      const file = fileInput.files[0];
+      if (!file) return showError("कृपया पहले कोई PDF या फोटो चुनें।");
+      if (file.size > 15 * 1024 * 1024) return showError("फाइल 15 MB से बड़ी नहीं होनी चाहिए।");
+
+      const pin = document.getElementById("shopPin").value.trim();
+      if (!pin) return showError("कृपया काउंटर पर लिखा Shop PIN डालें।");
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "जाँच हो रही है...";
+
+      try {
+        // 1. Verify Shop PIN via RPC
+        const { data: isValidPin, error: pinErr } = await db.rpc("verify_shop_pin", { input_pin: pin });
+        if (pinErr || !isValidPin) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "प्रिंट भेजें (Send to Printer)";
+          return showError("गलत Shop PIN! कृपया काउंटर पर लगा सही PIN देखें।");
+        }
+
+        submitBtn.textContent = "फाइल अपलोड हो रही है...";
+
+        // 2. Upload file to Supabase Storage
+        const ext = file.name.split(".").pop().toLowerCase();
+        const safeName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
+        const { error: upErr } = await db.storage.from("print-files").upload(safeName, file);
+        if (upErr) throw upErr;
+
+        // 3. Insert print job record
+        const { data: jobData, error: dbErr } = await db.from("print_jobs").insert([{
+          customer_name: document.getElementById("customerName").value.trim() || "Customer",
+          file_name: file.name,
+          file_path: safeName,
+          copies: parseInt(copiesInput.value),
+          color_mode: document.getElementById("colorMode").value,
+          paper_size: document.getElementById("paperSize").value,
+          status: "pending"
+        }]).select().single();
+
+        if (dbErr) throw dbErr;
+
+        // 4. Show Status UI & Poll for completion
+        document.getElementById("printForm").classList.add("hidden");
+        document.getElementById("statusCard").classList.remove("hidden");
+
+        const poll = setInterval(async () => {
+          const { data: current } = await db.from("print_jobs").select("status").eq("id", jobData.id).single();
+          if (current && current.status === "completed") {
+            clearInterval(poll);
+            const icon = document.getElementById("statusIcon");
+            icon.classList.remove("bg-orange-100", "text-orange-600", "animate-pulse");
+            icon.classList.add("bg-green-100", "text-green-600");
+            icon.innerHTML = `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+            document.getElementById("statusTitle").textContent = "प्रिंट निकल चुका है! (Completed)";
+            document.getElementById("statusDesc").textContent = "कृपया प्रिंटर ट्रे से अपना डॉक्यूमेंट प्राप्त करें।";
+          }
+        }, 2500);
+
+      } catch (err) {
+        console.error(err);
+        submitBtn.disabled = false;
+        submitBtn.textContent = "प्रिंट भेजें (Send to Printer)";
+        showError("अपलोड में समस्या आई: " + (err.message || "दोबारा प्रयास करें"));
+      }
+    });
+  </script>
+</body>
+</html>
