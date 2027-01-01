@@ -132,109 +132,150 @@
   <footer class="text-center text-xs text-slate-500 py-3">
     प्रिंट होते ही आपकी फाइल सर्वर से स्वतः डिलीट हो जाती है।
   </footer>
-
-  <script>
-    // ====== अपनी SUPABASE KEYS यहाँ डालें ======
+ 
+    <script>
+  // ====== अपनी SUPABASE KEYS यहाँ डालें ======
     const SUPABASE_URL = "https://cggmnblcykruoojalrgz.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_j24CU224PRc-DXeemoA2XA_yMwRVdur";
-    // =========================================
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const printForm = document.getElementById("printForm");
+  const fileInput = document.getElementById("fileInput");
+  const fileLabel = document.getElementById("fileLabel");
+  const colorModeSelect = document.getElementById("colorMode");
+  const bothSideBox = document.getElementById("bothSideBox");
+  const bothSideInput = document.getElementById("bothSide");
+  const copiesInput = document.getElementById("copies");
+  const errorBox = document.getElementById("errorBox");
+  const submitBtn = document.getElementById("submitBtn");
+  const statusCard = document.getElementById("statusCard");
+  const statusIcon = document.getElementById("statusIcon");
+  const statusTitle = document.getElementById("statusTitle");
+  const statusDesc = document.getElementById("statusDesc");
 
-    const fileInput = document.getElementById("fileInput");
-    const fileLabel = document.getElementById("fileLabel");
-    const copiesInput = document.getElementById("copies");
-    const errorBox = document.getElementById("errorBox");
-    const submitBtn = document.getElementById("submitBtn");
+  function syncBothSideVisibility() {
+    if (!colorModeSelect || !bothSideBox || !bothSideInput) return;
+    const isBw = colorModeSelect.value === "bw";
+    bothSideBox.classList.toggle("hidden", !isBw);
+    if (!isBw) bothSideInput.checked = false;
+  }
 
-    document.getElementById("decBtn").onclick = () => {
-      if (copiesInput.value > 1) copiesInput.value = parseInt(copiesInput.value) - 1;
-    };
-    document.getElementById("incBtn").onclick = () => {
-      if (copiesInput.value < 50) copiesInput.value = parseInt(copiesInput.value) + 1;
-    };
+  document.getElementById("decBtn")?.addEventListener("click", () => {
+    const v = parseInt(copiesInput.value, 10) || 1;
+    if (v > 1) copiesInput.value = v - 1;
+  });
 
-    fileInput.addEventListener("change", () => {
-      const f = fileInput.files[0];
-      if (f) {
-        fileLabel.textContent = `${f.name} (${(f.size / (1024 * 1024)).toFixed(2)} MB)`;
-        fileLabel.classList.add("text-red-700");
-      }
-    });
+  document.getElementById("incBtn")?.addEventListener("click", () => {
+    const v = parseInt(copiesInput.value, 10) || 1;
+    if (v < 50) copiesInput.value = v + 1;
+  });
 
-    function showError(msg) {
-      errorBox.textContent = msg;
-      errorBox.classList.remove("hidden");
+  fileInput?.addEventListener("change", () => {
+    const f = fileInput.files?.[0];
+    if (!f) return;
+    fileLabel.textContent = `${f.name} (${(f.size / (1024 * 1024)).toFixed(2)} MB)`;
+    fileLabel.classList.add("text-red-700");
+  });
+
+  colorModeSelect?.addEventListener("change", syncBothSideVisibility);
+  syncBothSideVisibility();
+
+  printForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errorBox.classList.add("hidden");
+
+    const file = fileInput?.files?.[0];
+    if (!file) return showError("कृपया पहले कोई PDF या फोटो चुनें।");
+
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    if (!["pdf", "jpg", "jpeg", "png"].includes(ext)) {
+      return showError("केवल PDF, JPG, JPEG या PNG फ़ाइल ही स्वीकार है।");
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      return showError("फ़ाइल 15 MB से बड़ी नहीं होनी चाहिए।");
     }
 
-    document.getElementById("printForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      errorBox.classList.add("hidden");
+    const pin = document.getElementById("shopPin").value.trim();
+    if (!pin) return showError("कृपया काउंटर पर लिखा Shop PIN डालें।");
 
-      const file = fileInput.files[0];
-      if (!file) return showError("कृपया पहले कोई PDF या फोटो चुनें।");
-      if (file.size > 15 * 1024 * 1024) return showError("फाइल 15 MB से बड़ी नहीं होनी चाहिए।");
+    const colorMode = colorModeSelect.value;
+    const bothSide = colorMode === "bw" && Boolean(bothSideInput?.checked);
 
-      const pin = document.getElementById("shopPin").value.trim();
-      if (!pin) return showError("कृपया काउंटर पर लिखा Shop PIN डालें।");
+    submitBtn.disabled = true;
+    submitBtn.textContent = "जाँच हो रही है...";
 
-      submitBtn.disabled = true;
-      submitBtn.textContent = "जाँच हो रही है...";
+    try {
+      const { data: isValidPin, error: pinErr } = await db.rpc("verify_shop_pin", { input_pin: pin });
+      if (pinErr || !isValidPin) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "प्रिंट भेजें (Send to Printer)";
+        return showError("गलत Shop PIN! कृपया काउंटर पर लगा सही PIN देखें।");
+      }
 
-      try {
-        // 1. Verify Shop PIN via RPC
-        const { data: isValidPin, error: pinErr } = await db.rpc("verify_shop_pin", { input_pin: pin });
-        if (pinErr || !isValidPin) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = "प्रिंट भेजें (Send to Printer)";
-          return showError("गलत Shop PIN! कृपया काउंटर पर लगा सही PIN देखें।");
-        }
+      submitBtn.textContent = "फ़ाइल अपलोड हो रही है...";
+      const safeName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
 
-        submitBtn.textContent = "फाइल अपलोड हो रही है...";
+      const { error: upErr } = await db.storage.from("print-files").upload(safeName, file);
+      if (upErr) throw upErr;
 
-        // 2. Upload file to Supabase Storage
-        const ext = file.name.split(".").pop().toLowerCase();
-        const safeName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
-        const { error: upErr } = await db.storage.from("print-files").upload(safeName, file);
-        if (upErr) throw upErr;
-
-        // 3. Insert print job record
-        const { data: jobData, error: dbErr } = await db.from("print_jobs").insert([{
+      const { data: jobData, error: dbErr } = await db
+        .from("print_jobs")
+        .insert([{
           customer_name: document.getElementById("customerName").value.trim() || "Customer",
           file_name: file.name,
           file_path: safeName,
-          copies: parseInt(copiesInput.value),
-          color_mode: document.getElementById("colorMode").value,
+          copies: parseInt(copiesInput.value, 10) || 1,
+          color_mode: colorMode,
+          both_side: bothSide,
           paper_size: document.getElementById("paperSize").value,
           status: "pending"
-        }]).select().single();
+        }])
+        .select()
+        .single();
 
-        if (dbErr) throw dbErr;
+      if (dbErr) throw dbErr;
 
-        // 4. Show Status UI & Poll for completion
-        document.getElementById("printForm").classList.add("hidden");
-        document.getElementById("statusCard").classList.remove("hidden");
+      printForm.classList.add("hidden");
+      statusCard.classList.remove("hidden");
+      pollStatus(jobData.id);
+    } catch (err) {
+      console.error(err);
+      submitBtn.disabled = false;
+      submitBtn.textContent = "प्रिंट भेजें (Send to Printer)";
+      showError("अपलोड में समस्या आई: " + (err.message || "दोबारा प्रयास करें"));
+    }
+  });
 
-        const poll = setInterval(async () => {
-          const { data: current } = await db.from("print_jobs").select("status").eq("id", jobData.id).single();
-          if (current && current.status === "completed") {
-            clearInterval(poll);
-            const icon = document.getElementById("statusIcon");
-            icon.classList.remove("bg-orange-100", "text-orange-600", "animate-pulse");
-            icon.classList.add("bg-green-100", "text-green-600");
-            icon.innerHTML = `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
-            document.getElementById("statusTitle").textContent = "प्रिंट निकल चुका है! (Completed)";
-            document.getElementById("statusDesc").textContent = "कृपया प्रिंटर ट्रे से अपना डॉक्यूमेंट प्राप्त करें।";
-          }
-        }, 2500);
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.remove("hidden");
+  }
 
-      } catch (err) {
-        console.error(err);
-        submitBtn.disabled = false;
-        submitBtn.textContent = "प्रिंट भेजें (Send to Printer)";
-        showError("अपलोड में समस्या आई: " + (err.message || "दोबारा प्रयास करें"));
+  function pollStatus(jobId) {
+    const timer = setInterval(async () => {
+      const { data, error } = await db
+        .from("print_jobs")
+        .select("status, error_msg")
+        .eq("id", jobId)
+        .single();
+
+      if (error || !data) return;
+
+      if (data.status === "completed") {
+        clearInterval(timer);
+        statusIcon.className = "w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-4 bg-green-100 text-green-600";
+        statusIcon.innerHTML = `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+        statusTitle.textContent = "प्रिंट निकल चुका है! (Completed)";
+        statusDesc.textContent = "कृपया प्रिंटर ट्रे से अपना डॉक्यूमेंट प्राप्त करें।";
+      } else if (data.status === "failed") {
+        clearInterval(timer);
+        statusIcon.className = "w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-4 bg-red-100 text-red-600";
+        statusIcon.innerHTML = `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
+        statusTitle.textContent = "प्रिंट में समस्या आई (Failed)";
+        statusDesc.textContent = data.error_msg || "कृपया काउंटर पर संपर्क करें।";
       }
-    });
-  </script>
+    }, 2500);
+  }
+</script>
 </body>
 </html>
