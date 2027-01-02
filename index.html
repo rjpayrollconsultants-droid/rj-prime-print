@@ -265,7 +265,7 @@
       const { data: jobData, error: dbErr } = await db
         .from("print_jobs")
         .insert([{
-          customer_name: document.getElementById("customerName").value.trim() || "Customer",
+          // customer_name: document.getElementById("customerName").value.trim() || "Customer",
           file_name: file.name,
           file_path: safeName,
           copies: Math.min(50, Math.max(1, parseInt(copiesInput.value, 10) || 1)),
